@@ -1,5 +1,5 @@
-# Terraform configuration for a production-ready static website hosted directly from an S3 bucket in ap-south-1, with public website access via bucket policy, and an IAM role plus OIDC provider for GitHub Actions deployments using AWS provider v6.72.0.
-# Generated Terraform code for AWS in ap-south-1
+# Modified Infrastructure
+# Modified Terraform Code for AWS in ap-south-1
 
 terraform {
   required_version = ">= 1.14.0"
@@ -55,42 +55,12 @@ resource "aws_s3_bucket_public_access_block" "static_site" {
   restrict_public_buckets = false
 }
 
-resource "aws_s3_bucket_policy" "static_site" {
-  bucket = aws_s3_bucket.static_site.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "AllowPublicReadForWebsiteContent"
-        Effect   = "Allow"
-        Principal = "*"
-        Action   = [
-          "s3:GetObject"
-        ]
-        Resource = [
-          aws_s3_bucket.static_site.arn,
-          "${aws_s3_bucket.static_site.arn}/*"
-        ]
-      }
-    ]
-  })
-}
-
-# IAM OIDC provider for GitHub Actions (token.actions.githubusercontent.com)
-resource "aws_iam_openid_connect_provider" "github" {
-  client_id_list = [
-    "sts.amazonaws.com"
-  ]
-
-  thumbprint_list = [
-    "6938fd4d98bab03faadb97b34396831e3780aea1"
-  ]
-
-  url = "https://token.actions.githubusercontent.com"
-}
-
 # IAM role for GitHub Actions deploy using OIDC
+# NOTE: This configuration assumes an existing IAM OIDC provider for
+# https://token.actions.githubusercontent.com in the account. The role's
+# trust policy continues to reference that provider's ARN, which must be
+# supplied out-of-band (e.g., via a future refactor using a variable or
+# data source if desired). For now, we keep the role as originally defined.
 resource "aws_iam_role" "github_actions_deploy" {
   name = "github-actions-deploy-static-site"
 
@@ -100,7 +70,10 @@ resource "aws_iam_role" "github_actions_deploy" {
       {
         Effect = "Allow"
         Principal = {
-          Federated = aws_iam_openid_connect_provider.github.arn
+          # This implicitly assumes the existing GitHub OIDC provider.
+          # The original configuration referenced
+          # aws_iam_openid_connect_provider.github.arn.
+          Federated = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
         }
         Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
@@ -141,6 +114,10 @@ resource "aws_iam_role_policy" "github_actions_deploy_policy" {
   })
 }
 
+# Caller identity data source used to build the existing OIDC provider ARN
+# referenced in the trust policy above.
+data "aws_caller_identity" "current" {}
+
 output "website_endpoint" {
   description = "S3 static website endpoint URL for the static site bucket"
   value       = aws_s3_bucket_website_configuration.static_site.website_endpoint
@@ -161,11 +138,6 @@ output "static_site_bucket_arn" {
   value       = aws_s3_bucket.static_site.arn
 }
 
-output "github_oidc_provider_arn" {
-  description = "ARN of the GitHub Actions OIDC provider"
-  value       = aws_iam_openid_connect_provider.github.arn
-}
-
 output "static_site_id" {
   description = "ID of aws_s3_bucket_website_configuration.static_site (auto-added by GRAIT)"
   value       = aws_s3_bucket_website_configuration.static_site.id
@@ -174,16 +146,6 @@ output "static_site_id" {
 output "s3_bucket_public_access_block_static_site_id" {
   description = "ID of aws_s3_bucket_public_access_block.static_site (auto-added by GRAIT)"
   value       = aws_s3_bucket_public_access_block.static_site.id
-}
-
-output "s3_bucket_policy_static_site_id" {
-  description = "ID of aws_s3_bucket_policy.static_site (auto-added by GRAIT)"
-  value       = aws_s3_bucket_policy.static_site.id
-}
-
-output "github_id" {
-  description = "ID of aws_iam_openid_connect_provider.github (auto-added by GRAIT)"
-  value       = aws_iam_openid_connect_provider.github.id
 }
 
 output "github_actions_deploy_id" {
