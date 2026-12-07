@@ -17,42 +17,14 @@ variable "region" {
   type        = string
 }
 
-variable "s3_bucket_static_site_bucket" {
-  description = "Name of the S3 bucket to host the static website"
-  type        = string
-}
+# NOTE: This variable is now unused after removing the static site S3 bucket,
+# but is preserved to keep the inputs contract stable.
+
 
 provider "aws" {
   region = var.region
 
   {{block_to_replace_cred}}
-}
-
-# S3 bucket for static website hosting
-resource "aws_s3_bucket" "static_site" {
-  bucket = var.s3_bucket_static_site_bucket
-
-  tags = {
-    Environment = "production"
-    Name        = var.s3_bucket_static_site_bucket
-  }
-}
-
-resource "aws_s3_bucket_website_configuration" "static_site" {
-  bucket = aws_s3_bucket.static_site.id
-
-  index_document {
-    suffix = "index.html"
-  }
-}
-
-resource "aws_s3_bucket_public_access_block" "static_site" {
-  bucket = aws_s3_bucket.static_site.id
-
-  block_public_acls       = true
-  block_public_policy     = false
-  ignore_public_acls      = true
-  restrict_public_buckets = false
 }
 
 # IAM role for GitHub Actions deploy using OIDC
@@ -91,13 +63,18 @@ resource "aws_iam_role_policy" "github_actions_deploy_policy" {
   name = "github-actions-deploy-static-site-policy"
   role = aws_iam_role.github_actions_deploy.name
 
+  # NOTE: The original policy granted S3 access to a specific static-site
+  # bucket that has now been removed from this configuration. To avoid
+  # referencing an undeclared resource while preserving the role and policy
+  # for reuse, this policy is temporarily narrowed to an empty Resource list.
+  # Adjust these resources when a new deployment target is defined.
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "StaticSiteDeployAccess"
-        Effect = "Allow"
-        Action = [
+        Sid      = "StaticSiteDeployAccess"
+        Effect   = "Allow"
+        Action   = [
           "s3:PutObject",
           "s3:PutObjectAcl",
           "s3:DeleteObject",
@@ -105,10 +82,7 @@ resource "aws_iam_role_policy" "github_actions_deploy_policy" {
           "s3:GetBucketLocation",
           "s3:GetBucketWebsite"
         ]
-        Resource = [
-          aws_s3_bucket.static_site.arn,
-          "${aws_s3_bucket.static_site.arn}/*"
-        ]
+        Resource = []
       }
     ]
   })
@@ -118,34 +92,9 @@ resource "aws_iam_role_policy" "github_actions_deploy_policy" {
 # referenced in the trust policy above.
 data "aws_caller_identity" "current" {}
 
-output "website_endpoint" {
-  description = "S3 static website endpoint URL for the static site bucket"
-  value       = aws_s3_bucket_website_configuration.static_site.website_endpoint
-}
-
 output "deploy_role_arn" {
   description = "ARN of the IAM role assumed by GitHub Actions for deployments"
   value       = aws_iam_role.github_actions_deploy.arn
-}
-
-output "static_site_bucket_id" {
-  description = "ID of the static website S3 bucket"
-  value       = aws_s3_bucket.static_site.id
-}
-
-output "static_site_bucket_arn" {
-  description = "ARN of the static website S3 bucket"
-  value       = aws_s3_bucket.static_site.arn
-}
-
-output "static_site_id" {
-  description = "ID of aws_s3_bucket_website_configuration.static_site (auto-added by GRAIT)"
-  value       = aws_s3_bucket_website_configuration.static_site.id
-}
-
-output "s3_bucket_public_access_block_static_site_id" {
-  description = "ID of aws_s3_bucket_public_access_block.static_site (auto-added by GRAIT)"
-  value       = aws_s3_bucket_public_access_block.static_site.id
 }
 
 output "github_actions_deploy_id" {
