@@ -63,7 +63,7 @@ data "aws_caller_identity" "current" {}
 
 # Existing IAM role for GitHub Actions deploy (preserved)
 resource "aws_iam_role" "github_actions_deploy" {
-  name = "github-actions-deploy-static-site"
+  name = "test-rb-github-actions-deploy-static-site"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -120,7 +120,7 @@ resource "aws_vpc" "demo" {
   enable_dns_hostnames = true
 
   tags = {
-    Name = "ecs-demo-vpc"
+    Name = "test-rb-vpc"
   }
 }
 
@@ -128,7 +128,7 @@ resource "aws_internet_gateway" "demo" {
   vpc_id = aws_vpc.demo.id
 
   tags = {
-    Name = "ecs-demo-igw"
+    Name = "test-rb-ecs-demo-igw"
   }
 }
 
@@ -140,7 +140,7 @@ resource "aws_subnet" "public_1" {
   map_public_ip_on_launch = true
 
   tags = {
-    Name = "ecs-demo-public-1"
+    Name = "test-rb-public-1"
   }
 }
 
@@ -151,7 +151,7 @@ resource "aws_subnet" "public_2" {
   map_public_ip_on_launch = true
 
   tags = {
-    Name = "ecs-demo-public-2"
+    Name = "test-rb-public-2"
   }
 }
 
@@ -162,7 +162,7 @@ resource "aws_subnet" "private_1" {
   availability_zone = "${var.region}a"
 
   tags = {
-    Name = "ecs-demo-private-1"
+    Name = "test-rb-private-1"
   }
 }
 
@@ -172,7 +172,7 @@ resource "aws_subnet" "private_2" {
   availability_zone = "${var.region}b"
 
   tags = {
-    Name = "ecs-demo-private-2"
+    Name = "test-rb-private-2"
   }
 }
 
@@ -190,7 +190,7 @@ resource "aws_route_table" "public" {
   }
 
   tags = {
-    Name = "ecs-demo-public-rt"
+    Name = "test-rb-ecs-demo-public-rt"
   }
 }
 
@@ -209,7 +209,7 @@ resource "aws_eip" "nat" {
   domain = "vpc"
 
   tags = {
-    Name = "ecs-demo-nat-eip"
+    Name = "test-rb-ecs-demo-nat-eip"
   }
 }
 
@@ -218,7 +218,7 @@ resource "aws_nat_gateway" "demo" {
   subnet_id     = aws_subnet.public_1.id
 
   tags = {
-    Name = "ecs-demo-nat-gw"
+    Name = "test-rb-ecs-demo-nat-gw"
   }
 
   depends_on = [aws_internet_gateway.demo]
@@ -234,7 +234,7 @@ resource "aws_route_table" "private" {
   }
 
   tags = {
-    Name = "ecs-demo-private-rt"
+    Name = "test-rb-ecs-demo-private-rt"
   }
 }
 
@@ -254,7 +254,7 @@ resource "aws_route_table_association" "private_2" {
 
 # ALB security group: allow HTTP from internet
 resource "aws_security_group" "alb" {
-  name        = "ecs-demo-alb-sg"
+  name        = "test-rb-alb-sg"
   description = "ALB security group allowing HTTP from internet"
   vpc_id      = aws_vpc.demo.id
 
@@ -274,13 +274,13 @@ resource "aws_security_group" "alb" {
   }
 
   tags = {
-    Name = "ecs-demo-alb-sg"
+    Name = "test-rb-alb-sg"
   }
 }
 
 # ECS service security group: allow HTTP only from ALB SG
 resource "aws_security_group" "ecs_service" {
-  name        = "ecs-demo-service-sg"
+  name        = "test-rb-ecs-sg"
   description = "ECS service SG allowing HTTP only from ALB"
   vpc_id      = aws_vpc.demo.id
 
@@ -300,7 +300,7 @@ resource "aws_security_group" "ecs_service" {
   }
 
   tags = {
-    Name = "ecs-demo-service-sg"
+    Name = "test-rb-ecs-sg"
   }
 }
 
@@ -309,11 +309,11 @@ resource "aws_security_group" "ecs_service" {
 ########################
 
 resource "aws_cloudwatch_log_group" "ecs_demo" {
-  name              = "/ecs/minimal-site-demo"
+  name              = "/ecs/test-rb-minimal-site"
   retention_in_days = 14
 
   tags = {
-    Name = "ecs-minimal-site-demo-logs"
+    Name = "test-rb-ecs-minimal-site-demo-logs"
   }
 }
 
@@ -323,7 +323,7 @@ resource "aws_cloudwatch_log_group" "ecs_demo" {
 
 # Execution role: pull images, write logs
 resource "aws_iam_role" "ecs_task_execution" {
-  name = "ecsTaskExecutionRole-minimal-site-demo"
+  name = "test-rb-ecs-task-execution-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -346,7 +346,7 @@ resource "aws_iam_role_policy_attachment" "ecs_task_execution_policy" {
 
 # Task role: minimal (no explicit permissions)
 resource "aws_iam_role" "ecs_task" {
-  name = "ecsTaskRole-minimal-site-demo"
+  name = "test-rb-ecs-task-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -367,7 +367,7 @@ resource "aws_iam_role" "ecs_task" {
 ################
 
 resource "aws_ecs_cluster" "demo" {
-  name = "minimal-site-demo-cluster"
+  name = "test-rb-minimal-site-demo-cluster"
 
   setting {
     name  = "containerInsights"
@@ -376,7 +376,7 @@ resource "aws_ecs_cluster" "demo" {
 }
 
 resource "aws_ecs_task_definition" "minimal_site" {
-  family                   = "minimal-site-task"
+  family                   = "test-rb-minimal-site-task"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
   cpu                      = var.ecs_task_cpu
@@ -413,19 +413,19 @@ resource "aws_ecs_task_definition" "minimal_site" {
 ###########################
 
 resource "aws_lb" "demo" {
-  name               = "ecs-demo-alb"
+  name               = "test-rb-minimal-site-alb"
   internal           = false
   load_balancer_type = "application"
   security_groups    = [aws_security_group.alb.id]
   subnets            = [aws_subnet.public_1.id, aws_subnet.public_2.id]
 
   tags = {
-    Name = "ecs-demo-alb"
+    Name = "test-rb-ecs-demo-alb"
   }
 }
 
 resource "aws_lb_target_group" "demo" {
-  name        = "ecs-demo-tg"
+  name        = "test-rb-minimal-site-tg"
   port        = 80
   protocol    = "HTTP"
   target_type = "ip"
@@ -442,7 +442,7 @@ resource "aws_lb_target_group" "demo" {
   }
 
   tags = {
-    Name = "ecs-demo-tg"
+    Name = "test-rb-ecs-demo-tg"
   }
 }
 
@@ -462,15 +462,15 @@ resource "aws_lb_listener" "http" {
 ###################
 
 resource "aws_ecs_service" "minimal_site" {
-  name            = "minimal-site-service"
+  name            = "test-rb-minimal-site-service"
   cluster         = aws_ecs_cluster.demo.id
   task_definition = aws_ecs_task_definition.minimal_site.arn
   launch_type     = "FARGATE"
   desired_count   = 1
 
   network_configuration {
-    subnets         = [aws_subnet.private_1.id, aws_subnet.private_2.id]
-    security_groups = [aws_security_group.ecs_service.id]
+    subnets          = [aws_subnet.private_1.id, aws_subnet.private_2.id]
+    security_groups  = [aws_security_group.ecs_service.id]
     assign_public_ip = false
   }
 
