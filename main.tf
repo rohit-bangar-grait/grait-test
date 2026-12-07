@@ -59,56 +59,8 @@ provider "aws" {
 }
 
 # Caller identity used for the GitHub OIDC provider ARN below
+# (Data source preserved in case it is needed in future extensions.)
 data "aws_caller_identity" "current" {}
-
-# Existing IAM role for GitHub Actions deploy (preserved)
-resource "aws_iam_role" "github_actions_deploy" {
-  name = "test-rb-github-actions-deploy-static-site"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Principal = {
-          Federated = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
-        }
-        Action = "sts:AssumeRoleWithWebIdentity"
-        Condition = {
-          StringEquals = {
-            "token.actions.githubusercontent.com:sub" = "repo:rohit-bangar-grait/grait-test:ref:refs/heads/main",
-            "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          }
-        }
-      }
-    ]
-  })
-}
-
-resource "aws_iam_role_policy" "github_actions_deploy_policy" {
-  name = "github-actions-deploy-static-site-policy"
-  role = aws_iam_role.github_actions_deploy.name
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid    = "StaticSiteDeployAccess"
-        Effect = "Allow"
-        Action = [
-          "s3:PutObject",
-          "s3:PutObjectAcl",
-          "s3:DeleteObject",
-          "s3:ListBucket",
-          "s3:GetBucketLocation",
-          "s3:GetBucketWebsite"
-        ]
-        # NOTE: No concrete resources defined yet; update when a target bucket is created.
-        Resource = []
-      }
-    ]
-  })
-}
 
 ############################
 # Networking (VPC + Subnets)
@@ -481,21 +433,6 @@ resource "aws_ecs_service" "minimal_site" {
   }
 
   depends_on = [aws_lb_listener.http]
-}
-
-output "deploy_role_arn" {
-  description = "ARN of the IAM role assumed by GitHub Actions for deployments"
-  value       = aws_iam_role.github_actions_deploy.arn
-}
-
-output "github_actions_deploy_id" {
-  description = "ID of aws_iam_role.github_actions_deploy (auto-added by GRAIT)"
-  value       = aws_iam_role.github_actions_deploy.id
-}
-
-output "github_actions_deploy_policy_id" {
-  description = "ID of aws_iam_role_policy.github_actions_deploy_policy (auto-added by GRAIT)"
-  value       = aws_iam_role_policy.github_actions_deploy_policy.id
 }
 
 output "alb_dns_name" {
